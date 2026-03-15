@@ -571,7 +571,7 @@
       (data.positions || []).forEach(pos => {
         const currentPrice = (data.prices && data.prices[pos.symbol]) ? data.prices[pos.symbol].price : pos.entry_price;
         const entry = pos.entry_price || 0;
-        const tp = pos.profit_target || entry * 1.01;
+        const tp = pos.profit_target || entry * (1 + (botData.params?.take_profit_pct || 1) / 100);
         const priceDiff = currentPrice - entry;
         const qty = pos.qty || (pos.position_size ? pos.position_size / entry : 0);
         const multiplier = pos.side === 'LONG' ? 1 : -1;
