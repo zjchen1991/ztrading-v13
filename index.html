@@ -252,7 +252,7 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
 <!-- NAV -->
 <nav class="nav">
   <div class="nav-l">
-    <a href="#" class="logo"><span class="logo-i">⚡</span>Ztrading Pilot<span class="v">v12</span></a>
+    <a href="#" class="logo"><span class="logo-i">⚡</span>Ztrading Pilot<span class="v">v13</span></a>
     <div class="tabs" id="navTabs">
       <div class="tab on" data-p="bot">Bot</div>
       <div class="tab" data-p="trade">Trade</div>
@@ -334,6 +334,11 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
           <div class="bot-stat-row"><span class="bsr-l">Realized P&L</span><span class="bsr-v" id="bsRPnl">$0.00</span></div>
           <div class="bot-stat-row"><span class="bsr-l">Unrealized P&L</span><span class="bsr-v" id="bsUPnl">$0.00</span></div>
           <div class="bot-stat-row"><span class="bsr-l">Kill switch</span><span class="bsr-v" id="bsKill" style="color:var(--g)">OFF</span></div>
+          <div class="bot-stat-row"><span class="bsr-l">Stop loss</span><span class="bsr-v" id="bsSL">5.0%</span></div>
+          <div class="bot-stat-row"><span class="bsr-l">Take profit</span><span class="bsr-v" id="bsTP">1.5%</span></div>
+          <div class="bot-stat-row"><span class="bsr-l">Trend filter</span><span class="bsr-v" style="color:var(--b)">EMA9/21 4h</span></div>
+          <div class="bot-stat-row"><span class="bsr-l">Volume min</span><span class="bsr-v" style="color:var(--b)">$10M 24h</span></div>
+          <div class="bot-stat-row"><span class="bsr-l">Corr guard</span><span class="bsr-v" style="color:var(--b)">max 2/group</span></div>
         </div>
         <div class="dd-bar-wrap">
           <div class="dd-bar-top">
@@ -342,6 +347,12 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
           </div>
           <div class="dd-bar-bg"><div class="dd-bar-fg" id="ddBar" style="width:0%"></div></div>
         </div>
+      </div>
+
+      <!-- 4h Trend panel -->
+      <div class="panel">
+        <div class="ph"><span class="ph-t">4h Trend Filter</span><span class="ph-b">EMA9 / EMA21</span></div>
+        <div id="trendCards"><div class="empty-r">Waiting for bot data...</div></div>
       </div>
 
       <!-- Per-symbol layer overview -->
@@ -583,8 +594,9 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
         <div class="set-lbl">Data refresh interval<span>How often dashboard polls data.json</span></div>
         <div class="set-val">
           <select class="set-sel" id="cfgRefresh">
-            <option value="15000">15s</option>
-            <option value="30000" selected>30s</option>
+            <option value="10000">10s</option>
+            <option value="15000" selected>15s</option>
+            <option value="30000">30s</option>
             <option value="60000">60s</option>
           </select>
         </div>
@@ -606,7 +618,7 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
     <div class="set-sec">
       <h3>Watched Symbols (display only)</h3>
       <div class="set-row" style="flex-direction:column;align-items:flex-start;gap:5px">
-        <div class="set-lbl">Active pairs<span>Comma-separated, e.g. BTCUSDT,ETHUSDT</span></div>
+        <div class="set-lbl">Active pairs<span>Comma-separated, e.g. BTCUSDT,ETHUSDT,SOLUSDT</span></div>
         <div class="set-val" style="width:100%">
           <input class="set-in wide" type="text" id="cfgSyms">
         </div>
@@ -644,22 +656,22 @@ body{background:var(--bg);color:var(--t1);font-family:var(--fm);-webkit-font-smo
 </div>
 
 <footer class="foot">
-  Ztrading Pilot v12 · Market data: <span id="footSrc">Aster DEX</span> · Mode: <span id="footMode">PAPER</span>
+  Ztrading Pilot v13 · Market data: <span id="footSrc">Aster DEX</span> · Mode: <span id="footMode">PAPER</span>
 </footer>
 
 <script>
 // ── CONFIG (persisted in localStorage) ────────────────────────────────
 var CFG = JSON.parse(localStorage.getItem('ztCfg') || '{}');
-CFG.refresh   = CFG.refresh   || 30000;
+CFG.refresh   = CFG.refresh   || 15000;  // 15s — bot updates data.json every loop
 CFG.dataUrl   = CFG.dataUrl   || 'https://raw.githubusercontent.com/zjchen1991/ztrading-data/main/data.json';
 CFG.ddLimit   = CFG.ddLimit   || 5;
-CFG.symbols   = CFG.symbols   || 'BTCUSDT,ETHUSDT,XAUUSDT,XAGUSDT,HYPEUSDT';
-CFG.mode      = CFG.mode      || 'paper'; // paper | live
+CFG.symbols   = CFG.symbols   || 'BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XAUUSDT,HYPEUSDT,ASTERUSDT';
+CFG.mode      = CFG.mode      || 'paper';
 
 // ── ASSET DEFINITIONS ─────────────────────────────────────────────────
 function getSymbols(){return CFG.symbols.split(',').map(function(s){return s.trim()}).filter(Boolean)}
-var COLORS={BTCUSDT:'#f7931a',ETHUSDT:'#627eea',XAUUSDT:'#d4a84b',XAGUSDT:'#c0c0c0',HYPEUSDT:'#a78bfa',SOLUSDT:'#9945ff',BNBUSDT:'#f0b90b',DOGEUSDT:'#c3a634',XRPUSDT:'#00aae4'};
-var NAMES={BTCUSDT:'Bitcoin',ETHUSDT:'Ethereum',XAUUSDT:'Gold',XAGUSDT:'Silver',HYPEUSDT:'HYPE',SOLUSDT:'Solana',BNBUSDT:'BNB',DOGEUSDT:'Doge',XRPUSDT:'XRP'};
+var COLORS={BTCUSDT:'#f7931a',ETHUSDT:'#627eea',SOLUSDT:'#9945ff',BNBUSDT:'#f0b90b',XAUUSDT:'#d4a84b',XAGUSDT:'#c0c0c0',HYPEUSDT:'#a78bfa',ASTERUSDT:'#00d4a0',XRPUSDT:'#00aae4',DOGEUSDT:'#c3a634'};
+var NAMES={BTCUSDT:'Bitcoin',ETHUSDT:'Ethereum',SOLUSDT:'Solana',BNBUSDT:'BNB',XAUUSDT:'Gold',XAGUSDT:'Silver',HYPEUSDT:'HYPE',ASTERUSDT:'ASTER',XRPUSDT:'XRP',DOGEUSDT:'Doge'};
 var A=[];
 function buildAssets(){
   var syms=getSymbols();
@@ -802,17 +814,32 @@ async function fetchLiveData(){
       botData=d;
 
       // Update PT from real bot data
-      if(d.equity!==undefined)PT.bal=d.equity;
-      if(d.realized_pnl!==undefined){PT.todayPnl=d.realized_pnl}
-      if(Array.isArray(d.open_positions)){PT.pos=d.open_positions}
-      else if(Array.isArray(d.positions)){PT.pos=d.positions}
-      else{PT.pos=[]}
+      if(d.equity!==undefined)PT.bal=+d.equity;
+      if(d.realized_pnl!==undefined)PT.todayPnl=+d.realized_pnl;
 
-      if(d.history&&Array.isArray(d.history)){
-        PT.hist=d.history.map(function(h){return{
-          sym:h.symbol||h.sym,side:h.side,layer:h.layer||'--',
-          entry:h.entry_price||h.entry,exit:h.exit_price||h.exit,
-          pnl:h.pnl||0,sz:h.position_size||h.sz||0,
+      // Open positions — bot may write: open_positions (array), positions (array), open (array from trades.json)
+      var rawPos=[];
+      if(Array.isArray(d.open_positions))rawPos=d.open_positions;
+      else if(Array.isArray(d.positions))rawPos=d.positions;
+      else if(d.trades&&Array.isArray(d.trades.open))rawPos=d.trades.open;
+      else if(Array.isArray(d.open))rawPos=d.open;
+      // Filter: only status=open or no status field
+      PT.pos=rawPos.filter(function(p){return !p.status||p.status==='open'});
+
+      // History — bot may write: history (array), trades.history, closed (array)
+      var rawHist=[];
+      if(Array.isArray(d.history))rawHist=d.history;
+      else if(d.trades&&Array.isArray(d.trades.history))rawHist=d.trades.history;
+      else if(Array.isArray(d.closed))rawHist=d.closed;
+      if(rawHist.length){
+        PT.hist=rawHist.map(function(h){return{
+          sym:h.symbol||h.sym||'',
+          side:h.side||'LONG',
+          layer:h.layer||'--',
+          entry:+(h.entry_price||h.entry||0),
+          exit:+(h.exit_price||h.exit||0),
+          pnl:+(h.pnl||0),
+          sz:+(h.position_size||h.sz||0),
           time:new Date(h.closed_at||h.time||Date.now())
         }});
       }
@@ -881,7 +908,9 @@ function rAcct(){
   var rpnl=botData&&botData.realized_pnl!==undefined?botData.realized_pnl:0;
   var longL=botData&&botData.long_layers!==undefined?botData.long_layers:0;
   var shortL=botData&&botData.short_layers!==undefined?botData.short_layers:0;
-  var totalPos=botData&&botData.open_positions!==undefined?botData.open_positions:0;
+  var totalPos=botData&&botData.open_positions!==undefined
+    ?(typeof botData.open_positions==='number'?botData.open_positions:botData.open_positions.length)
+    :PT.pos.length;
   var dd=botData&&botData.daily_drawdown!==undefined?botData.daily_drawdown:PT.maxDD;
   var wins=PT.hist.filter(function(h){return h.pnl>0});
   var wr=PT.hist.length?(wins.length/PT.hist.length*100).toFixed(1)+'%':'--%';
@@ -920,6 +949,11 @@ function rBotStatus(){
   document.getElementById('bsKill').textContent=ks?'ON 🔴':'OFF';
   document.getElementById('bsKill').style.color=ks?'var(--r)':'var(--g)';
   if(d.strategy)document.getElementById('bsStrat').textContent=d.strategy;
+  // Show active params from bot
+  if(d.params){
+    document.getElementById('bsSL').textContent=(d.params.stop_loss_pct||5.0).toFixed(1)+'%';
+    document.getElementById('bsTP').textContent=(d.params.take_profit_pct||1.5).toFixed(1)+'%';
+  }
   // Drawdown bar
   var dd=d.daily_drawdown||PT.maxDD||0;
   var ddPct=Math.min(100,dd/CFG.ddLimit*100);
@@ -930,6 +964,41 @@ function rBotStatus(){
   bar.style.background=dd>CFG.ddLimit?'var(--r)':dd>CFG.ddLimit*.6?'var(--o)':'var(--g)';
 }
 
+// ── TREND CARDS ───────────────────────────────────────────────────────
+function rTrendCards(){
+  var el=document.getElementById('trendCards');
+  if(!el)return;
+  var trends=botData&&botData.trends?botData.trends:{};
+  var vols=botData&&botData.volumes_m?botData.volumes_m:{};
+  var sizeOverrides=(botData&&botData.params&&botData.params.size_overrides)||{};
+  var syms=getSymbols();
+  if(!Object.keys(trends).length&&!Object.keys(vols).length){
+    el.innerHTML='<div class="empty-r" style="font-size:9px">Loads from bot on next sync</div>';
+    return;
+  }
+  var h='';
+  syms.forEach(function(sym){
+    var trend=trends[sym]||'--';
+    var vol=vols[sym]||0;
+    var tc=trend==='BULLISH'?'var(--g)':trend==='BEARISH'?'var(--r)':'var(--t3)';
+    var icon=trend==='BULLISH'?'▲':trend==='BEARISH'?'▼':'–';
+    var longOk=trend!=='BEARISH';
+    var shortOk=trend!=='BULLISH';
+    var volOk=vol>=10;
+    var sizeTag=sizeOverrides[sym]?'<span style="font-size:7.5px;color:var(--o);background:rgba(255,140,66,.1);padding:1px 4px;border-radius:2px;margin-left:2px">$'+sizeOverrides[sym]+'</span>':'';
+    h+='<div class="bot-stat-row">'
+      +'<span class="bsr-l">'+sym.replace('USDT','')+sizeTag+'</span>'
+      +'<div style="display:flex;align-items:center;gap:5px">'
+      +'<span style="color:'+tc+';font-weight:700;font-size:10px">'+icon+' '+trend+'</span>'
+      +'<span style="font-size:8px;color:'+(longOk&&volOk?'var(--g)':'var(--r)')+'">L:'+(longOk&&volOk?'✓':'✗')+'</span>'
+      +'<span style="font-size:8px;color:'+(shortOk&&volOk?'var(--g)':'var(--r)')+'">S:'+(shortOk&&volOk?'✓':'✗')+'</span>'
+      +'<span style="font-size:8px;color:'+(volOk?'var(--t3)':'var(--r)')+'">$'+vol.toFixed(0)+'M</span>'
+      +'</div>'
+      +'</div>';
+  });
+  el.innerHTML=h;
+}
+
 // ── SYMBOL LAYER CARDS ────────────────────────────────────────────────
 function rSymCards(){
   var el=document.getElementById('symCards');
@@ -938,11 +1007,12 @@ function rSymCards(){
   var h='';
   syms.forEach(function(sym){
     var a=A.find(function(x){return x.sym===sym});
-    var price=a?fp(a.price):'--';
-    var longLayers=poses.filter(function(p){return (p.symbol||p.sym)===sym&&p.side==='LONG'});
-    var shortLayers=poses.filter(function(p){return (p.symbol||p.sym)===sym&&p.side==='SHORT'});
-    // also check botData prices
+    var price=a&&a.price?fp(a.price):'--';
     var bPrice=botData&&botData.prices&&botData.prices[sym]?fp(botData.prices[sym]):price;
+    // Support flat prices object too: {BTCUSDT: 83000}
+    if(bPrice==='--'&&botData&&botData.prices&&typeof botData.prices[sym]==='number')bPrice=fp(botData.prices[sym]);
+    var longLayers=poses.filter(function(p){return(p.symbol||p.sym)===sym&&p.side==='LONG'});
+    var shortLayers=poses.filter(function(p){return(p.symbol||p.sym)===sym&&p.side==='SHORT'});
     h+='<div class="sym-card">'
       +'<div class="sym-card-hdr">'
       +'<span class="sym-name">'+sym.replace('USDT','')+'</span>'
@@ -1373,9 +1443,13 @@ function saveSettings(){
   alog('Settings saved','yellow');
 }
 function loadSettingsUI(){
-  // Always populate from CFG (which has defaults), never blank
   var el;
-  el=document.getElementById('cfgRefresh');if(el)el.value=CFG.refresh;
+  el=document.getElementById('cfgRefresh');
+  if(el){
+    el.value=CFG.refresh;
+    // If stored value doesn't match any option, fall back to 15s
+    if(!el.value)el.value=15000;
+  }
   el=document.getElementById('cfgDataUrl');if(el)el.value=CFG.dataUrl;
   el=document.getElementById('cfgDD');if(el)el.value=CFG.ddLimit;
   el=document.getElementById('cfgSyms');if(el)el.value=CFG.symbols;
@@ -1383,7 +1457,7 @@ function loadSettingsUI(){
 
 // ── RENDER ALL ────────────────────────────────────────────────────────
 function renderUI(){
-  rTk();rPairs();rAcct();rBotStatus();rSymCards();rPositions();rHistory();updateModeBadge();uTr();uRisk();
+  rTk();rPairs();rAcct();rBotStatus();rSymCards();rTrendCards();rPositions();rHistory();updateModeBadge();uTr();uRisk();
   if(selPage==='analytics')rAn();
   // Update sync age color
   if(PT.lastSyncTime){
@@ -1403,7 +1477,7 @@ async function init(){
   dot.style.background='var(--t4)';
   dot.style.boxShadow='none';
 
-  clog('Ztrading Pilot v12 initializing...','sys');
+  clog('Ztrading Pilot v13 initializing...','sys');
   loadSettingsUI();
   updateModeBadge();
   // Show symbols immediately even before data loads
@@ -1431,8 +1505,10 @@ function startRefresh(){
     if(selPage==='analytics')rAn();
   },CFG.refresh);
 }
-setInterval(async function(){if(selPage==='bot'||selPage==='trade')await rOB()},12000);
-setInterval(async function(){if(selPage==='bot')await rChart();},25000);
+// Order book: every 8s (fast-moving, small payload)
+setInterval(async function(){if(selPage==='bot'||selPage==='trade')await rOB()},8000);
+// Chart: every 20s only when visible
+setInterval(async function(){if(selPage==='bot')await rChart()},20000);
 
 init().then(function(){startRefresh()});
 </script>
